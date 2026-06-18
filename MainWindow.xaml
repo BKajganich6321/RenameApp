@@ -1,0 +1,67 @@
+﻿<Window x:Class="Renamer1.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:Renamer1"
+        mc:Ignorable="d"
+        Title="MainWindow" Height="450" Width="800">
+    <Grid Margin="15">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- 1. Drive Selection Section -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,15">
+            <TextBlock x:Name="DriveHeader" Text="Select External Drives to Scan:" FontSize="14" FontWeight="Bold" Margin="0,0,0,5"/>
+            <ListBox x:Name="DriveListBox" MaxHeight="100" BorderBrush="#CCCCCC" BorderThickness="1" ScrollViewer.VerticalScrollBarVisibility="Auto" Height="50">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <CheckBox Content="{Binding DisplayName}" IsChecked="{Binding IsSelected}" Margin="4,2"/>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </StackPanel>
+
+        <!-- 2. Action Controls -->
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,15">
+            <Button Content="Start Deep Media Scan" Click="StartScan_Click" Padding="15,7" Background="#007ACC" Foreground="White" FontWeight="Bold" BorderThickness="0"/>
+            <TextBlock x:Name="StatusTextBlock" Text="Ready." VerticalAlignment="Center" Margin="15,0,0,0" Foreground="#555555" FontStyle="Italic"/>
+        </StackPanel>
+
+        <!-- 3. The Interactive Match Review DataGrid -->
+        <DataGrid Grid.Row="2" x:Name="MediaRenameGrid"
+                  AutoGenerateColumns="False" CanUserAddRows="False" GridLinesVisibility="Horizontal"
+                  HeadersVisibility="Column" RowBackground="#F9F9F9" AlternatingRowBackground="#FFFFFF"
+                  BorderBrush="#CCCCCC" BorderThickness="1">
+            <DataGrid.Columns>
+                <DataGridCheckBoxColumn Header="Process?" Binding="{Binding IsChecked, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+
+                <DataGridTextColumn Header="Original Path" Binding="{Binding OriginalPath}" IsReadOnly="True" Width="2*"/>
+
+                <DataGridTextColumn Header="TMDb Clean Suggestion" Binding="{Binding SuggestedName}" IsReadOnly="True" Width="2*">
+                    <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="DarkGreen"/>
+                            <Setter Property="FontWeight" Value="SemiBold"/>
+                        </Style>
+                    </DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
+
+                <DataGridTemplateColumn Header="Manual Override (Optional)" Width="2*">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBox Text="{Binding OverrideName, UpdateSourceTrigger=PropertyChanged}" BorderThickness="1" BorderBrush="#CCCCCC" Padding="2"/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- 4. Execution Bottom Bar -->
+        <Button Grid.Row="3" Content="Execute Selected Renames" Click="ExecuteRename_Click" Padding="20,10" Margin="0,15,0,0" HorizontalAlignment="Right" Background="#28A745" Foreground="White" FontWeight="Bold" BorderThickness="0"/>
+    </Grid>
+</Window>

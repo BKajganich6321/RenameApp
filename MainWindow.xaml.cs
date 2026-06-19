@@ -20,7 +20,7 @@ namespace Renamer1
     public partial class MainWindow : Window
     {
         // Replace with your personal API Key from themoviedb.org
-        private readonly TMDbClient _tmdbClient = new TMDbClient("b631fa88807968f25c8ac5e1dce39734");
+        private readonly TMDbClient _tmdbClient = new("b631fa88807968f25c8ac5e1dce39734");
 
         public ObservableCollection<DriveItem> ConnectedDrives { get; set; } = new ObservableCollection<DriveItem>();
         public ObservableCollection<RenameItem> RenameList { get; set; } = new ObservableCollection<RenameItem>();
@@ -33,11 +33,6 @@ namespace Renamer1
             LoadDrives();
             MediaRenameGrid.ItemsSource = RenameList;
             DriveListBox.ItemsSource = ConnectedDrives;
-        }
-
-        private void Window_Loaded(object sender, RoutedEventArgs e)
-        {
-            LoadDrives();
         }
 
         private void LoadDrives()
@@ -84,9 +79,9 @@ namespace Renamer1
         private async void StartScan_Click(object sender, RoutedEventArgs e)
         {
             RenameList.Clear();
-            var selectedDrives = ConnectedDrives.Where(d => d.IsSelected).ToList();
+            List<DriveItem> selectedDrives = ConnectedDrives.Where(d => d.IsSelected).ToList();
 
-            if (!selectedDrives.Any())
+            if (selectedDrives.Count != 0)
             {
                 MessageBox.Show("Please select at least one external drive to scan.");
                 return;
@@ -103,7 +98,7 @@ namespace Renamer1
         {
             await Task.Run(async () =>
             {
-                var stack = new Stack<string>();
+                Stack<string> stack = new Stack<string>();
                 stack.Push(drivePath);
 
                 while (stack.Count > 0)
@@ -141,41 +136,54 @@ namespace Renamer1
         {
             var meta = MediaParser.ParsePath(filePath);
             string cleanSuggestion = null;
-
+            char[] badChars = [':', '\\', '/', '?', '!', '*', '|', '<', '>'];
             try
             {
                 if (meta.IsTv)
                 {
-                    SearchContainer<SearchTv> tvResults = await _tmdbClient.SearchTvShowAsync(meta.Title);
-                    SearchTv bestShow = tvResults.Results.FirstOrDefault();
+                    SearchContainer<SearchTv>? tvResults = await _tmdbClient.SearchTvShowAsync(meta.Title);
+                    SearchTv? bestShow = tvResults.Results.FirstOrDefault();
                     if (bestShow != null)
                     {
-                        TvEpisode episodeInfo = await _tmdbClient.GetTvEpisodeAsync(bestShow.Id, meta.Season, meta.Episode);
+                        TvEpisode? episodeInfo = await _tmdbClient.GetTvEpisodeAsync(bestShow.Id, meta.Season, meta.Episode);
                         string year = bestShow.FirstAirDate?.Year.ToString() ?? "0000";
                         if (episodeInfo != null)
                         {
-                            cleanSuggestion = $"{bestShow.Name} ({year}) - S{meta.Season}E{meta.Episode} {episodeInfo.Name ?? ""} - {{tmdb-{bestShow.Id}}}{Path.GetExtension(filePath)}";
+                            cleanSuggestion = new string(
+                                $"{bestShow.Name} ({year}) - S{meta.Season}E{meta.Episode} {episodeInfo.Name ?? ""} - {{tmdb-{bestShow.Id}}}{Path.GetExtension(filePath)}"
+                                .Where(cs => !badChars.Contains(cs)).ToArray()
+                            );
+
+                            //cleanSuggestion = $"{bestShow.Name} ({year}) - S{meta.Season}E{meta.Episode} {episodeInfo.Name ?? ""} - {{tmdb-{bestShow.Id}}}{Path.GetExtension(filePath)}";
                         }
                         else
                         {
-                            cleanSuggestion = $"{bestShow.Name} ({year}) - S{meta.Season}E{meta.Episode} - {{tmdb-{bestShow.Id}}}{Path.GetExtension(filePath)}";
+                            cleanSuggestion = new string(
+                                $"{bestShow.Name} ({year}) - S{meta.Season}E{meta.Episode} - {{tmdb-{bestShow.Id}}}{Path.GetExtension(filePath)}"
+                                .Where(cs => badChars.Contains(cs)).ToArray()
+                            );
                         }
                     }
                 }
                 else
                 {
-                    SearchContainer<SearchMovie> movieResults = await _tmdbClient.SearchMovieAsync(meta.Title);
-                    SearchMovie bestMovie = movieResults.Results.FirstOrDefault();
+                    SearchContainer<SearchMovie>? movieResults = await _tmdbClient.SearchMovieAsync(meta.Title);
+                    SearchMovie? bestMovie = movieResults.Results.FirstOrDefault();
                     if (bestMovie != null)
                     {
                         string year = bestMovie.ReleaseDate?.Year.ToString() ?? "0000";
-                        cleanSuggestion = $"{bestMovie.Title} ({year}) {{tmdb-{bestMovie.Id}}}{Path.GetExtension(filePath)}";
+                        //cleanSuggestion = $"{bestMovie.Title} ({year}) {{tmdb-{bestMovie.Id}}}{Path.GetExtension(filePath)}";
+                        cleanSuggestion = new string(
+                            $"{bestMovie.Title} ({year}) {{tmdb-{bestMovie.Id}}}{Path.GetExtension(filePath)}"
+                            .Where(c => !badChars.Contains(c)).ToArray()
+                            );
                     }
                 }
+
             }
             catch { /* Keep suggestion null if API pipeline faults */ }
 
-            if (cleanSuggestion != null)
+            if (cleanSuggestion != null && !filePath.Contains("tmdb"))
             {
                 App.Current.Dispatcher.Invoke(() =>
                 {
@@ -187,13 +195,13 @@ namespace Renamer1
         private void ExecuteRename_Click(object sender, RoutedEventArgs e)
         {
             int successCount = 0;
-            var itemsToRename = RenameList.Where(item => item.IsChecked).ToList();
+            List<RenameItem> itemsToRename = RenameList.Where(item => item.IsChecked).ToList();
 
-            foreach (var item in itemsToRename)
+            foreach (RenameItem item in itemsToRename)
             {
                 try
                 {
-                    string directory = Path.GetDirectoryName(item.OriginalPath);
+                    string? directory = Path.GetDirectoryName(item.OriginalPath);
                     string destination = Path.Combine(directory, item.FinalName);
 
                     if (!File.Exists(destination))
@@ -216,7 +224,7 @@ namespace Renamer1
 
     public static class FileFilters
     {
-        public static readonly HashSet<string> VideoExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        public static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
         {
             ".mkv", ".mp4", ".avi", ".m4v", ".mov", ".wmv"
         };
@@ -227,10 +235,10 @@ namespace Renamer1
         public static (string Title, int Season, int Episode, bool IsTv) ParsePath(string filePath)
         {
             string fileName = Path.GetFileNameWithoutExtension(filePath);
-            string parentDir = Path.GetFileName(Path.GetDirectoryName(filePath));
+            string? parentDir = Path.GetFileName(Path.GetDirectoryName(filePath));
 
             // Extract TV markers (S01E02, 1x04)
-            var tvMatch = Regex.Match(fileName, @"[sS](?<season>\d+)[eE](?<ep>\d+)|(?<season>\d+)x(?<ep>\d+)");
+            Match? tvMatch = Regex.Match(fileName, @"[sS](?<season>\d+)[eE](?<ep>\d+)|(?<season>\d+)x(?<ep>\d+)");
             if (tvMatch.Success)
             {
                 int season = int.Parse(tvMatch.Groups["season"].Value);
@@ -243,7 +251,7 @@ namespace Renamer1
 
             // Strip typical resolution and encoder tags for movie evaluation
             string movieTitle = Regex.Split(fileName, @"\b(1080p|720p|2160p|4k|Bluray|x264|x265|HEVC)\b", RegexOptions.IgnoreCase).FirstOrDefault();
-            var yearMatch = Regex.Match(movieTitle ?? "", @"\b(19|20)\d{2}\b");
+            Match? yearMatch = Regex.Match(movieTitle ?? "", @"\b(19|20)\d{2}\b");
             if (yearMatch.Success)
             {
                 movieTitle = movieTitle.Substring(0, yearMatch.Index);
@@ -255,7 +263,7 @@ namespace Renamer1
             return (movieTitle, 0, 0, false);
         }
 
-        private static string CleanString(string input)
+        private static string CleanString(string? input)
         {
             if (string.IsNullOrEmpty(input)) return "";
             string cleaned = Regex.Replace(input, @"[._-]", " ");
@@ -272,17 +280,17 @@ namespace Renamer1
 
     public class RenameItem : INotifyPropertyChanged
     {
-        private string _overrideName;
+        private string? _overrideName;
         private bool _isChecked = true;
 
-        public string OriginalPath { get; set; }
-        public string SuggestedName { get; set; }
+        public string? OriginalPath { get; set; }
+        public string? SuggestedName { get; set; }
         public bool IsChecked { get => _isChecked; set { _isChecked = value; OnPropertyChanged(); } }
         public string OverrideName { get => _overrideName; set { _overrideName = value; OnPropertyChanged(); } }
-        public string FinalName => !string.IsNullOrWhiteSpace(OverrideName) ? OverrideName : SuggestedName;
+        public string? FinalName => !string.IsNullOrWhiteSpace(OverrideName) ? OverrideName : SuggestedName;
 
-        public event PropertyChangedEventHandler PropertyChanged;
-        protected void OnPropertyChanged([CallerMemberName] string name = null) =>
+        public event PropertyChangedEventHandler? PropertyChanged;
+        protected void OnPropertyChanged([CallerMemberName] string? name = null) =>
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 }
